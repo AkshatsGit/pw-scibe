@@ -42,23 +42,27 @@ async function getAvailableGeminiModels(apiKey: string): Promise<string[]> {
           const isPreview = id.includes('preview') || id.includes('exp') ? 4 : 0;
           const isLatest = id.includes('-latest') ? 10 : 0;
           const tier =
-            id.includes('gemini-4-hydrogen') || id.includes('gemini-4-neon')
+            id.includes('gemini-3.7') && !id.includes('lite')
               ? 0
-              : id.includes('gemini-4-carbon')
+              : id.includes('gemini-3.7')
               ? 1
-              : id.includes('gemini-4')
+              : id.includes('gemini-4-hydrogen') || id.includes('gemini-4-neon')
               ? 2
-              : id.includes('gemini-3.8-flash')
+              : id.includes('gemini-4-carbon')
               ? 3
-              : id.includes('gemini-3') && !id.includes('lite')
+              : id.includes('gemini-4')
               ? 4
-              : id.includes('2.5-pro')
+              : id.includes('gemini-3.8-flash')
               ? 5
-              : id.includes('2.5-flash') && !id.includes('lite')
+              : id.includes('gemini-3') && !id.includes('lite')
               ? 6
-              : id.includes('flash-lite')
+              : id.includes('2.5-pro')
+              ? 7
+              : id.includes('2.5-flash') && !id.includes('lite')
               ? 8
-              : 7;
+              : id.includes('flash-lite')
+              ? 10
+              : 9;
           return tier + isPreview + isLatest;
         };
         return score(a) - score(b);
@@ -80,7 +84,7 @@ export async function POST(req: NextRequest) {
       audioMimeType = 'audio/wav',
       whitespaceZones = [],
       durationSec = 15,
-      modelName = 'gemini-3.8-flash',
+      modelName = 'gemini-3.7-flash',
       apiKey: clientApiKey,
     } = body;
 

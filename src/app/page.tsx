@@ -104,7 +104,7 @@ export default function PWScribeStudioPage() {
   const [genStage, setGenStage] = useState<string>('');
   const [pipelineSteps, setPipelineSteps] = useState<PipelineStepLog[]>([]);
   const [availableModels, setAvailableModels] = useState<Array<{ id: string; displayName: string }>>([]);
-  const [geminiModel, setGeminiModel] = useState<string>('gemini-3.8-flash');
+  const [geminiModel, setGeminiModel] = useState<string>('gemini-3.7-flash');
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const planCacheRef = useRef<Map<string, AnnotationPlan>>(new Map());
   const [isExporting, setIsExporting] = useState<boolean>(false);
@@ -168,8 +168,11 @@ export default function PWScribeStudioPage() {
       const data = await res.json();
       if (Array.isArray(data.models) && data.models.length > 0) {
         setAvailableModels(data.models);
-        // Always select the highest-ranked latest model (Gemini 4 / 3.8-flash) by default
-        setGeminiModel(data.models[0].id);
+        // Prefer any Gemini 3.7 model if available on the key, otherwise top-ranked model
+        const preferred =
+          data.models.find((m: { id: string }) => m.id.includes('gemini-3.7'))?.id ||
+          data.models[0].id;
+        setGeminiModel(preferred);
       }
     } catch {
       // ignore model list errors
