@@ -37,13 +37,16 @@ export async function POST(req: NextRequest) {
           Array.isArray(m.supportedGenerationMethods) &&
           m.supportedGenerationMethods.includes('generateContent') &&
           m.name.includes('gemini-') &&
+          !m.name.includes('gemini-2.5') &&
           !m.name.includes('embedding') &&
           !m.name.includes('imagen') &&
           !m.name.includes('veo') &&
           !m.name.includes('tts') &&
           !m.name.includes('image') &&
           !m.name.includes('robotics') &&
-          !m.name.includes('computer-use')
+          !m.name.includes('computer-use') &&
+          !m.name.includes('transcribe') &&
+          !m.name.includes('nano-banana')
       )
       .map((m: { name: string; displayName?: string }) => ({
         id: m.name.replace(/^models\//, ''),

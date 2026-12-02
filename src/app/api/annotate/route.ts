@@ -27,13 +27,16 @@ async function getAvailableGeminiModels(apiKey: string): Promise<string[]> {
           Array.isArray(m.supportedGenerationMethods) &&
           m.supportedGenerationMethods.includes('generateContent') &&
           m.name.includes('gemini-') &&
+          !m.name.includes('gemini-2.5') &&
           !m.name.includes('embedding') &&
           !m.name.includes('imagen') &&
           !m.name.includes('veo') &&
           !m.name.includes('tts') &&
           !m.name.includes('image') &&
           !m.name.includes('robotics') &&
-          !m.name.includes('computer-use')
+          !m.name.includes('computer-use') &&
+          !m.name.includes('transcribe') &&
+          !m.name.includes('nano-banana')
       )
       .map((m: { name: string }) => m.name.replace(/^models\//, ''))
       .sort((a: string, b: string) => {
@@ -184,18 +187,36 @@ Return STRICT JSON:
         throw primaryErr;
       }
 
-      // Automatically fall back to the fastest available working model on the user's API key
+      // Automatically fall back across all available models on the user's API key
+      // in fast parallel batches of 3 so 503/429 spikes resolve in seconds without timing out
       const candidates = (await getAvailableGeminiModels(apiKey)).filter((m) => m !== modelName);
+      // Ensure reliable fast flash-lite fallbacks are always included even if ranked lower
+      const guaranteedFallbacks = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.8-flash'];
+      for (const gf of guaranteedFallbacks) {
+        if (gf !== modelName && !candidates.includes(gf)) candidates.push(gf);
+      }
+
       let succeeded = false;
       let lastErr: unknown = primaryErr;
-      for (const altModel of candidates.slice(0, 3)) {
+      for (let i = 0; i < Math.min(candidates.length, 9); i += 3) {
+        const batch = candidates.slice(i, i + 3);
         try {
-          rawText = await runModel(altModel);
-          usedModel = altModel;
+          const winner = await Promise.any(
+            batch.map(async (altModel) => {
+              const txt = await runModel(altModel);
+              return { altModel, txt };
+            })
+          );
+          rawText = winner.txt;
+          usedModel = winner.altModel;
           succeeded = true;
           break;
-        } catch (altErr: unknown) {
-          lastErr = altErr;
+        } catch (aggErr: unknown) {
+          if (aggErr instanceof AggregateError && aggErr.errors.length > 0) {
+            lastErr = aggErr.errors[0];
+          } else {
+            lastErr = aggErr;
+          }
         }
       }
       if (!succeeded) {
